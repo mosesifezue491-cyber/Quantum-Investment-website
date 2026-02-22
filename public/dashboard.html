@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Quantum Investment</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="app" style="display:none;">
+  <div class="dashboard-layout">
+
+    <aside class="sidebar">
+      <a href="index.html" class="sidebar-logo">Quantum Investment</a>
+      <nav>
+        <ul class="sidebar-nav">
+          <li><a href="dashboard.html" class="active"><span class="sidebar-icon">📊</span> Dashboard</a></li>
+          <li><a href="investment.html"><span class="sidebar-icon">💼</span> Investment Plans</a></li>
+          <li><a href="#"><span class="sidebar-icon">👤</span> Profile</a></li>
+          <li><a href="#"><span class="sidebar-icon">⚙️</span> Settings</a></li>
+        </ul>
+      </nav>
+      <div class="sidebar-footer">
+        <button onclick="logout()" class="btn btn-ghost" style="width:100%;justify-content:center;font-size:0.8rem;padding:0.6rem;">
+          Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <main class="dash-main">
+      <div class="dash-header">
+        <div>
+          <h1 class="dash-greeting">Good <span id="time-greeting">day</span>, <span id="user-name">Investor</span>.</h1>
+          <p class="dash-meta" id="dash-meta">Loading account details…</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.75rem;">
+          <span class="plan-badge" id="plan-badge">No Plan</span>
+          <a href="investment.html" class="btn" style="font-size:0.8rem;padding:0.55rem 1.1rem;" id="plan-cta">Browse Plans</a>
+        </div>
+      </div>
+
+      <!-- Loading state -->
+      <div id="loading-state" class="loading-overlay" style="min-height:40vh;">
+        <div class="spinner" style="width:36px;height:36px;border-width:3px;"></div>
+        <p>Loading your portfolio…</p>
+      </div>
+
+      <!-- No plan banner -->
+      <div class="no-plan-banner" id="no-plan-banner" style="display:none;">
+        <h3>You haven't selected a plan yet</h3>
+        <p>Choose an investment plan to start growing your portfolio and unlock your dashboard analytics.</p>
+        <a href="investment.html" class="btn" style="margin-top:0.5rem;">View Investment Plans</a>
+      </div>
+
+      <!-- KPI cards -->
+      <div class="kpi-grid" id="kpi-grid" style="display:none;">
+        <div class="kpi-card" style="animation-delay:0s;">
+          <p class="kpi-label">Portfolio Balance</p>
+          <p class="kpi-value" id="kpi-balance">—</p>
+          <p class="kpi-delta">▲ Active</p>
+        </div>
+        <div class="kpi-card" style="animation-delay:0.1s;">
+          <p class="kpi-label">Est. Annual Return</p>
+          <p class="kpi-value" id="kpi-return">—</p>
+          <p class="kpi-delta">▲ Annualised</p>
+        </div>
+        <div class="kpi-card" style="animation-delay:0.2s;">
+          <p class="kpi-label">Active Plan</p>
+          <p class="kpi-value" id="kpi-plan" style="font-size:1.4rem;">—</p>
+          <p class="kpi-delta">● Active</p>
+        </div>
+        <div class="kpi-card" style="animation-delay:0.3s;">
+          <p class="kpi-label">Member Since</p>
+          <p class="kpi-value" id="kpi-since" style="font-size:1.3rem;">—</p>
+          <p class="kpi-delta">● Verified</p>
+        </div>
+      </div>
+
+      <!-- Chart -->
+      <div class="chart-section" id="chart-section" style="display:none;">
+        <div class="section-title">
+          Portfolio Performance
+          <span style="font-size:0.75rem;color:var(--muted);font-family:var(--font-body);font-weight:400;">Last 12 months (simulated)</span>
+        </div>
+        <div class="sparkline-wrap">
+          <svg id="perf-chart" width="100%" height="140" viewBox="0 0 800 140" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+
+      <!-- Activity -->
+      <div class="chart-section" id="activity-section" style="display:none;">
+        <div class="section-title">Recent Activity</div>
+        <ul class="activity-list" id="activity-list"></ul>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+  const API     = 'http://localhost:3000/api';
+  const token   = localStorage.getItem('qi_token');
+  const session = JSON.parse(localStorage.getItem('qi_session') || 'null');
+
+  // Auth guard
+  if (!token || !session) { window.location.href = 'login.html'; }
+
+  function logout() {
+    localStorage.removeItem('qi_token');
+    localStorage.removeItem('qi_session');
+    window.location.href = 'login.html';
+  }
+
+  // Time greeting
+  const hour = new Date().getHours();
+  document.getElementById('time-greeting').textContent =
+    hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+
+  function formatMoney(n) {
+    return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function fmtDate(iso) {
+    return new Date(iso).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
+  }
+
+  const planNames    = { tracer:'Tracer', bunker:'Bunker', rider:'Rider Boss', none:'No Plan' };
+  const planBalances = { tracer: 5000, bunker: 15000, rider: 50000 };
+  const planReturns  = { tracer: '4.2%', bunker: '7.8%', rider: '14.5%' };
+
+  async function loadDashboard() {
+    try {
+      const res  = await fetch(`${API}/me`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      if (res.status === 401) { logout(); return; }
+
+      const user = await res.json();
+
+      // Hide loading, show app
+      document.getElementById('loading-state').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+
+      // Name & meta
+      const firstName = (user.name || session.email || 'Investor').split(' ')[0];
+      document.getElementById('user-name').textContent = firstName;
+      document.getElementById('dash-meta').textContent =
+        `Account ID #${String(user.id).slice(-6)} · Member since ${fmtDate(user.createdAt)}`;
+
+      // Plan badge
+      const planName = planNames[user.plan] || 'No Plan';
+      document.getElementById('plan-badge').textContent = planName;
+
+      if (!user.plan || user.plan === 'none') {
+        document.getElementById('no-plan-banner').style.display = 'block';
+      } else {
+        document.getElementById('plan-cta').style.display = 'none';
+        document.getElementById('kpi-grid').style.display = 'grid';
+        document.getElementById('kpi-balance').textContent = formatMoney(planBalances[user.plan] || 0);
+        document.getElementById('kpi-return').textContent  = planReturns[user.plan] || '—';
+        document.getElementById('kpi-plan').textContent    = planName;
+        document.getElementById('kpi-since').textContent   = fmtDate(user.createdAt);
+
+        document.getElementById('chart-section').style.display = 'block';
+        drawChart(user.plan);
+
+        document.getElementById('activity-section').style.display = 'block';
+        populateActivity(user.plan, user.createdAt);
+      }
+
+    } catch (err) {
+      document.getElementById('loading-state').innerHTML =
+        `<p style="color:var(--danger);">Could not connect to server. Make sure <strong>server.js</strong> is running.</p>`;
+    }
+  }
+
+  function drawChart(plan) {
+    const rates = { tracer: 4.2, bunker: 7.8, rider: 14.5 };
+    const r = rates[plan] || 5;
+    const pts = [100];
+    for (let i = 1; i < 13; i++) {
+      pts.push(+(pts[pts.length-1] + (r/12) + (Math.random()-0.38)*(r/5)).toFixed(2));
+    }
+    const minV = Math.min(...pts), maxV = Math.max(...pts), range = maxV - minV || 1;
+    const W = 800, H = 140, pad = 10;
+    const xs = pts.map((_, i) => pad + (i/(pts.length-1))*(W-pad*2));
+    const ys = pts.map(v => H - pad - ((v-minV)/range)*(H-pad*2));
+    let d = `M ${xs[0]} ${ys[0]}`;
+    for (let i = 1; i < xs.length; i++) {
+      const cx = (xs[i-1]+xs[i])/2;
+      d += ` C ${cx} ${ys[i-1]}, ${cx} ${ys[i]}, ${xs[i]} ${ys[i]}`;
+    }
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    document.getElementById('perf-chart').innerHTML = `
+      <defs>
+        <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="rgba(0,201,177,0.22)"/>
+          <stop offset="100%" stop-color="rgba(0,201,177,0)"/>
+        </linearGradient>
+      </defs>
+      <path d="${d} L ${xs[xs.length-1]} ${H} L ${xs[0]} ${H} Z" fill="url(#cg)"/>
+      <path d="${d}" fill="none" stroke="#00c9b1" stroke-width="2.5" stroke-linecap="round"/>
+      ${xs.map((x,i) => i%2===0 ? `<text x="${x}" y="${H}" font-size="9" fill="rgba(122,143,168,0.8)" text-anchor="middle" dy="-2">${months[i]||''}</text>` : '').join('')}
+    `;
+  }
+
+  function populateActivity(plan, since) {
+    const items = [
+      { text: `Selected <strong>${planNames[plan]} Plan</strong>`, time: fmtDate(since) },
+      { text: `Account verified and <strong>onboarding complete</strong>`, time: fmtDate(since) },
+      { text: `Portfolio <strong>initially funded</strong>`, time: fmtDate(since) },
+      { text: `First <strong>performance report</strong> received`, time: 'Recently' },
+      { text: `Portfolio rebalancing <strong>scheduled</strong>`, time: 'Upcoming' },
+    ];
+    document.getElementById('activity-list').innerHTML = items.map(a => `
+      <li class="activity-item">
+        <span class="activity-dot"></span>
+        <span class="activity-text">${a.text}</span>
+        <span class="activity-time">${a.time}</span>
+      </li>`).join('');
+  }
+
+  loadDashboard();
+</script>
+</body>
+</html>

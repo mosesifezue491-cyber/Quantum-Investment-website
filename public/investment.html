@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Investment Plans — Quantum Investment</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header>
+    <nav class="container">
+      <div class="logo">Quantum Investment</div>
+      <div id="nav-links">
+        <a href="index.html">Home</a>
+        <a href="investment.html" style="color:var(--teal);">Plans</a>
+        <a href="dashboard.html">Dashboard</a>
+      </div>
+      <div class="login-area" id="auth-area">
+        <a href="login.html" class="btn">Login</a>
+      </div>
+      <button class="menu-toggle" id="menu-toggle" aria-label="Toggle menu">
+        <span></span><span></span><span></span>
+      </button>
+    </nav>
+  </header>
+
+  <div class="invest-hero">
+    <div class="container" style="color:inherit;">
+      <p class="hero-eyebrow" style="justify-content:center;">Investment Plans</p>
+      <h1>Choose your <em>growth path</em></h1>
+      <p>Three tiers built for every investor — from cautious beginners to seasoned market participants.</p>
+    </div>
+  </div>
+
+  <div class="container" style="padding-bottom:4rem;">
+    <div class="plans-grid">
+
+      <div class="plan-card">
+        <div class="plan-icon">📡</div>
+        <h2>Tracer Plan</h2>
+        <p class="plan-return">Est. 4.2% Annual Return</p>
+        <p>A starter package that lets you follow market movements with basic tools and steady, moderate returns. Perfect for first-time investors.</p>
+        <ul class="plan-features">
+          <li>Diversified index exposure</li>
+          <li>Monthly performance reports</li>
+          <li>Basic portfolio analytics</li>
+          <li>Email support</li>
+        </ul>
+        <button class="btn btn-outline select-plan-btn" data-plan="tracer">Select Tracer Plan</button>
+      </div>
+
+      <div class="plan-card featured">
+        <div class="plan-icon">🛡️</div>
+        <h2>Bunker Plan</h2>
+        <p class="plan-return">Est. 7.8% Annual Return</p>
+        <p>Our mid-tier offering includes diversified portfolios and stronger protection against volatility. Built for the consistent investor.</p>
+        <ul class="plan-features">
+          <li>Multi-asset diversification</li>
+          <li>Weekly performance reports</li>
+          <li>Advanced risk management</li>
+          <li>Priority support</li>
+          <li>Quarterly strategy sessions</li>
+        </ul>
+        <button class="btn select-plan-btn" data-plan="bunker">Select Bunker Plan</button>
+      </div>
+
+      <div class="plan-card">
+        <div class="plan-icon">🚀</div>
+        <h2>Rider Boss Plan</h2>
+        <p class="plan-return">Est. 14.5% Annual Return</p>
+        <p>The premium plan with maximum growth potential, dedicated support, and exclusive investment opportunities for elite investors.</p>
+        <ul class="plan-features">
+          <li>Full portfolio management</li>
+          <li>Daily insights &amp; analytics</li>
+          <li>Dedicated account manager</li>
+          <li>Exclusive deal access</li>
+          <li>24/7 concierge support</li>
+        </ul>
+        <button class="btn btn-outline select-plan-btn" data-plan="rider">Select Rider Boss Plan</button>
+      </div>
+
+    </div>
+    <p style="text-align:center;color:var(--muted);font-size:0.78rem;margin-top:3rem;max-width:600px;margin-left:auto;margin-right:auto;">
+      Returns shown are estimated averages based on historical performance. Past results do not guarantee future returns. All investments carry risk.
+    </p>
+  </div>
+
+  <footer>
+    <p>&copy; 2026 Quantum Investment. All rights reserved.</p>
+  </footer>
+
+  <script src="js/app.js"></script>
+  <script>
+    const API     = 'http://localhost:3000/api';
+    const token   = localStorage.getItem('qi_token');
+    const session = JSON.parse(localStorage.getItem('qi_session') || 'null');
+
+    // Header auth buttons
+    const authArea = document.getElementById('auth-area');
+    if (session) {
+      authArea.innerHTML = `
+        <a href="dashboard.html" class="btn btn-outline" style="font-size:0.8rem;padding:0.5rem 1rem;">Dashboard</a>
+        <button onclick="logout()" class="btn" style="font-size:0.8rem;padding:0.5rem 1rem;">Logout</button>
+      `;
+    }
+    function logout() {
+      localStorage.removeItem('qi_token');
+      localStorage.removeItem('qi_session');
+      window.location.href = 'index.html';
+    }
+
+    // Plan selection
+    document.querySelectorAll('.select-plan-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!token || !session) {
+          showToast('Please log in to select a plan.', 'error');
+          setTimeout(() => { window.location.href = 'login.html'; }, 1200);
+          return;
+        }
+
+        const plan = btn.dataset.plan;
+        const orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Saving…';
+
+        try {
+          const res = await fetch(`${API}/plan`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ plan })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Failed to select plan.');
+
+          showToast('Plan selected! Redirecting to dashboard…', 'success');
+          setTimeout(() => { window.location.href = 'dashboard.html'; }, 1200);
+        } catch (err) {
+          showToast(err.message, 'error');
+          btn.disabled = false;
+          btn.textContent = orig;
+        }
+      });
+    });
+  </script>
+</body>
+</html>

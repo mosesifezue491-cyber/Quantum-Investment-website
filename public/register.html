@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register — Quantum Investment</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="auth-page">
+
+  <div class="auth-box">
+    <a href="index.html" class="auth-logo">Quantum Investment</a>
+    <h2 class="auth-title">Create account</h2>
+    <p class="auth-sub">Start your investment journey today</p>
+
+    <div class="form-msg" id="form-msg"></div>
+
+    <form id="register-form" novalidate>
+      <div class="input-field">
+        <label for="full-name">Full Name</label>
+        <input type="text" id="full-name" placeholder="John Doe" autocomplete="name" required>
+      </div>
+      <div class="input-field">
+        <label for="contactType">Register with</label>
+        <select id="contactType">
+          <option value="email">Email Address</option>
+          <option value="phone">Phone Number</option>
+        </select>
+      </div>
+      <div class="input-field" id="email-group">
+        <label for="email">Email Address</label>
+        <input type="email" id="email" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <div class="input-field" id="phone-group" style="display:none;">
+        <label for="phone">Phone Number</label>
+        <div class="phone-row">
+          <select id="phone-prefix">
+            <option>+1</option><option>+44</option>
+            <option selected>+234</option><option>+91</option><option>+61</option>
+          </select>
+          <input type="tel" id="phone" placeholder="8012345678">
+        </div>
+      </div>
+      <div class="input-field">
+        <label for="password">Password</label>
+        <input type="password" id="password" placeholder="Min. 6 characters" autocomplete="new-password" required>
+      </div>
+      <button type="submit" class="btn" id="submit-btn">
+        <span id="btn-label">Create Account</span>
+        <span id="btn-spinner" style="display:none;" class="spinner"></span>
+      </button>
+    </form>
+
+    <div class="auth-divider">or continue with</div>
+    <button class="btn-social" onclick="comingSoon()">
+      <svg class="icon" viewBox="0 0 18 18" fill="none">
+        <path d="M17.64 9.205c0-.639-.057-1.252-.164-1.841H9v3.481h4.844a4.14 4.14 0 01-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
+        <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 009 18z" fill="#34A853"/>
+        <path d="M3.964 10.71A5.41 5.41 0 013.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 000 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
+        <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 00.957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/>
+      </svg>
+      Continue with Google
+    </button>
+    <button class="btn-social" onclick="comingSoon()">
+      <svg class="icon" viewBox="0 0 18 18">
+        <path fill="#f25022" d="M0 0h8.5v8.5H0z"/><path fill="#7fba00" d="M9.5 0H18v8.5H9.5z"/>
+        <path fill="#00a4ef" d="M0 9.5h8.5V18H0z"/><path fill="#ffb900" d="M9.5 9.5H18V18H9.5z"/>
+      </svg>
+      Continue with Microsoft
+    </button>
+
+    <p class="auth-footer-link">Already have an account? <a href="login.html">Sign in</a></p>
+  </div>
+
+  <script>
+    const API = 'http://localhost:3000/api';
+
+    // Toggle phone/email
+    document.getElementById('contactType').addEventListener('change', function() {
+      const isEmail = this.value === 'email';
+      document.getElementById('email-group').style.display = isEmail ? 'block' : 'none';
+      document.getElementById('phone-group').style.display = isEmail ? 'none' : 'block';
+    });
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg     = document.getElementById('form-msg');
+      const btn     = document.getElementById('submit-btn');
+      const label   = document.getElementById('btn-label');
+      const spinner = document.getElementById('btn-spinner');
+
+      msg.className = 'form-msg';
+      msg.textContent = '';
+
+      const name     = document.getElementById('full-name').value.trim();
+      const password = document.getElementById('password').value;
+      const isEmail  = document.getElementById('contactType').value === 'email';
+      const email    = isEmail ? document.getElementById('email').value.trim() : '';
+      const prefix   = document.getElementById('phone-prefix').value;
+      const phoneNum = document.getElementById('phone').value.trim();
+      const phone    = !isEmail ? `${prefix}${phoneNum}` : '';
+
+      // Basic validation
+      if (!name)           { showErr('Please enter your full name.'); return; }
+      if (isEmail && !email) { showErr('Please enter your email address.'); return; }
+      if (!isEmail && !phoneNum) { showErr('Please enter your phone number.'); return; }
+      if (password.length < 6) { showErr('Password must be at least 6 characters.'); return; }
+
+      btn.disabled = true;
+      label.style.display = 'none';
+      spinner.style.display = 'inline-block';
+
+      try {
+        const res  = await fetch(`${API}/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, phone, password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Registration failed.');
+
+        // Save token and session
+        localStorage.setItem('qi_token', data.token);
+        localStorage.setItem('qi_session', JSON.stringify({ id: data.userId, name: data.name, email }));
+
+        msg.className = 'form-msg success';
+        msg.textContent = 'Account created! Redirecting to your dashboard…';
+        setTimeout(() => { window.location.href = 'dashboard.html'; }, 900);
+
+      } catch (err) {
+        showErr(err.message);
+        btn.disabled = false;
+        label.style.display = 'inline';
+        spinner.style.display = 'none';
+      }
+    });
+
+    function showErr(m) {
+      const msg = document.getElementById('form-msg');
+      msg.className = 'form-msg error';
+      msg.textContent = m;
+    }
+
+    function comingSoon() {
+      const t = document.createElement('div');
+      t.className = 'toast';
+      t.textContent = 'Social login coming soon!';
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 3000);
+    }
+  </script>
+</body>
+</html>
